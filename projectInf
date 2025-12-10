@@ -1,0 +1,198 @@
+import javax.swing.*;
+import java.awt.*;
+import java.awt.event.*;
+import java.util.Random;
+public class game1 extends JPanel implements KeyListener {
+
+    GameObject[] fallenObjects = new GameObject[100];
+    int fallenCount = 0;
+    GameObject currentObject;
+    Timer gameTimer;
+    Random rand = new Random();
+    int cellSize = 75;
+
+    int[][][] figures = {
+            {{0,0}, {1,0}, {2,0}},
+            {{0,0}, {0,1}, {0,2}},
+            {{0,0}, {1,0}, {0,1}, {1,1}},
+            {{0,0}, {1,0}, {2,0}, {0,1}},
+            {{0,0}, {1,0}, {1,1}, {2,1}},
+            {{0,0}, {-1,1}, {0,1}, {1,1}},
+            {{0,0}, {1,0}, {-1,1}, {0,1}, {1,1}}
+    };
+
+    public game1() {
+        setPreferredSize(new Dimension(800, 600));
+        addKeyListener(this);
+        setFocusable(true);
+
+        createNewObject();
+
+        gameTimer = new Timer(150, new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                int bottom = getBottom(currentObject);
+                if (bottom >= 800 || hitsOther()) {
+                    fallenObjects[fallenCount] = currentObject;
+                    fallenCount++;
+                    createNewObject();
+                } else {
+                    currentObject.objY += 27;
+                }
+                repaint();
+            }
+        });
+        gameTimer.start();
+    }
+
+    void createNewObject() {
+        int startX = getAlignedX();
+        int startY = 56;
+        int[][] shape = figures[rand.nextInt(figures.length)];
+        int type = rand.nextInt(3) + 1;
+
+        currentObject = new GameObject(startX, startY, shape, type);
+    }
+
+    int getAlignedX() {
+        int rawX = rand.nextInt(0, 1100);
+        int alignedX = 0;
+        while(alignedX < rawX) {
+            alignedX += cellSize;
+        }
+        return alignedX;
+    }
+
+    int getBottom(GameObject obj) {
+        int maxY = obj.objY;
+        for (int i = 0; i < obj.obj.length; i++) {
+            int blockY = obj.objY + obj.obj[i][1] * 75;
+            if (blockY > maxY) {
+                maxY = blockY;
+            }
+        }
+        return maxY + 80;
+    }
+
+    boolean hitsOther() {
+        for (int i = 0; i < fallenCount; i++) {
+            GameObject fallen = fallenObjects[i];
+            for (int j = 0; j < currentObject.obj.length; j++) {
+                int currentBlockX = currentObject.objX + currentObject.obj[j][0] * 75;
+                int currentBlockY = currentObject.objY + currentObject.obj[j][1] * 75 + 27;
+
+                for (int k = 0; k < fallen.obj.length; k++) {
+                    int fallenBlockX = fallen.objX + fallen.obj[k][0] * 75;
+                    int fallenBlockY = fallen.objY + fallen.obj[k][1] * 75;
+
+                    if (Math.abs(currentBlockX - fallenBlockX) < 75 &&
+                            Math.abs(currentBlockY - fallenBlockY) < 75) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    boolean canMove(int deltaX) {
+        int newX = currentObject.objX + deltaX;
+        if (newX < 0 || newX > 1100) return false;
+
+        for (int i = 0; i < fallenCount; i++) {
+            GameObject fallen = fallenObjects[i];
+            for (int j = 0; j < currentObject.obj.length; j++) {
+                int currentBlockX = newX + currentObject.obj[j][0] * 75;
+                int currentBlockY = currentObject.objY + currentObject.obj[j][1] * 75;
+
+                for (int k = 0; k < fallen.obj.length; k++) {
+                    int fallenBlockX = fallen.objX + fallen.obj[k][0] * 75;
+                    int fallenBlockY = fallen.objY + fallen.obj[k][1] * 75;
+
+                    if (Math.abs(currentBlockX - fallenBlockX) < 75 &&
+                            Math.abs(currentBlockY - fallenBlockY) < 75) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return true;
+    }
+    @Override
+    protected void paintComponent(Graphics g) {
+        super.paintComponent(g);
+
+        Image fon = Toolkit.getDefaultToolkit().getImage("fonscene.png");
+        g.drawImage(fon, 0, 0, 1920, 1080, this);
+        Image setka = Toolkit.getDefaultToolkit().getImage("setka.png");
+        g.drawImage(setka, 0, 50, 1200, 900, this);
+
+        for (int i = 0; i < fallenCount; i++) {
+            drawObject(g, fallenObjects[i]);
+        }
+        drawObject(g, currentObject);
+    }
+
+    void drawObject(Graphics g, GameObject obj) {
+        Image angry = Toolkit.getDefaultToolkit().getImage("angry.png");
+        Image sad = Toolkit.getDefaultToolkit().getImage("sad.png");
+        Image happy = Toolkit.getDefaultToolkit().getImage("happy.png");
+
+        Image img;
+        if (obj.type == 1) img = sad;
+        else if (obj.type == 2) img = angry;
+        else img = happy;
+
+        for (int i = 0; i < obj.obj.length; i++) {
+            int blockX = obj.objX + obj.obj[i][0] * 75;
+            int blockY = obj.objY + obj.obj[i][1] * 75;
+            g.drawImage(img, blockX, blockY, 80, 80, this);
+        }
+    }
+
+    @Override
+    public void keyPressed(KeyEvent e) {
+        if (e.getKeyCode() == KeyEvent.VK_LEFT) {
+            if (canMove(-75)) {
+                currentObject.objX -= 75;
+                repaint();
+            }
+        }
+        if (e.getKeyCode() == KeyEvent.VK_RIGHT) {
+            if (canMove(75)) {
+                currentObject.objX += 75;
+                repaint();
+            }
+        }
+    }
+
+    @Override
+    public void keyReleased(KeyEvent e) {}
+
+    @Override
+    public void keyTyped(KeyEvent e) {}
+
+    public static void main(String[] args) {
+        JFrame f = new JFrame("Эмоциональный Тетрис");
+        f.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        f.setSize(1920, 1080);
+        game1 panel = new game1();
+        f.add(panel);
+        f.setVisible(true);
+        panel.requestFocusInWindow();
+    }
+
+    class GameObject {
+        int objX;
+        int objY;
+        int[][] obj;
+        int type;
+
+        GameObject(int objX, int objY, int[][] obj, int type) {
+            this.objX = objX;
+            this.objY = objY;
+            this.obj = obj;
+            this.type = type;
+        }
+    }
+}
